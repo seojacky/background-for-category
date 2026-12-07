@@ -146,10 +146,20 @@ function background_for_category( $post_id ) {
 
 	if ( is_home() || is_front_page() ) {
 		$attachment_id = isset( $images['home'] ) ? intval( $images['home'] ) : 0;
-	} elseif ( function_exists( 'get_top_term' ) ) {
-		$top_term = get_top_term( 'category', $post_id );
-		if ( ! empty( $top_term ) ) {
-			$attachment_id = isset( $images[ $top_term->term_id ] ) ? intval( $images[ $top_term->term_id ] ) : 0;
+	} else {
+		// Per-post override set in the editor meta box.
+		if ( is_singular() ) {
+			$override_term = (int) get_post_meta( get_queried_object_id(), '_background_for_category_term', true );
+			if ( $override_term && ! empty( $images[ $override_term ] ) ) {
+				$attachment_id = intval( $images[ $override_term ] );
+			}
+		}
+
+		if ( ! $attachment_id && function_exists( 'get_top_term' ) ) {
+			$top_term = get_top_term( 'category', $post_id );
+			if ( ! empty( $top_term ) ) {
+				$attachment_id = isset( $images[ $top_term->term_id ] ) ? intval( $images[ $top_term->term_id ] ) : 0;
+			}
 		}
 	}
 
@@ -165,6 +175,85 @@ function background_for_category( $post_id ) {
 
 	if ( $color_css ) {
 		echo '<style>body {background:' . $color_css . '!important;}</style>';
+	}
+}
+
+
+/**
+ * Meta box: choose which category background to use for a specific post or page
+ */
+add_action( 'add_meta_boxes', 'background_for_category_add_meta_box' );
+
+function background_for_category_add_meta_box() {
+	add_meta_box(
+		'background_for_category_meta',
+		'Фон категории',
+		'background_for_category_meta_box_render',
+		array( 'post', 'page' ),
+		'side',
+		'default'
+	);
+}
+
+function background_for_category_meta_box_render( $post ) {
+	$images   = get_option( 'background_for_category_images', array() );
+	$selected = (int) get_post_meta( $post->ID, '_background_for_category_term', true );
+
+	// Only categories that already have a background image assigned.
+	$term_ids = array();
+	foreach ( array_keys( $images ) as $key ) {
+		if ( 'home' !== $key && intval( $key ) > 0 ) {
+			$term_ids[] = intval( $key );
+		}
+	}
+
+	$categories = array();
+	if ( ! empty( $term_ids ) ) {
+		$categories = get_categories( array(
+			'include'    => $term_ids,
+			'hide_empty' => false,
+			'orderby'    => 'name',
+			'order'      => 'ASC',
+		) );
+	}
+
+	wp_nonce_field( 'background_for_category_meta_save', 'background_for_category_meta_nonce' );
+	?>
+	<select name="background_for_category_term" style="width:100%;">
+		<option value="0"><?php echo esc_html( 'Автоматически' ); ?></option>
+		<?php foreach ( $categories as $cat ) : ?>
+			<option value="<?php echo esc_attr( $cat->term_id ); ?>" <?php selected( $selected, $cat->term_id ); ?>><?php echo esc_html( $cat->name ); ?></option>
+		<?php endforeach; ?>
+	</select>
+	<p class="description"><?php echo esc_html( 'В списке только рубрики, для которых задан фон в настройках плагина.' ); ?></p>
+	<?php
+}
+
+add_action( 'save_post', 'background_for_category_meta_box_save' );
+
+function background_for_category_meta_box_save( $post_id ) {
+	if ( ! isset( $_POST['background_for_category_meta_nonce'] ) ) {
+		return;
+	}
+	if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['background_for_category_meta_nonce'] ) ), 'background_for_category_meta_save' ) ) {
+		return;
+	}
+	if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) {
+		return;
+	}
+	if ( wp_is_post_revision( $post_id ) ) {
+		return;
+	}
+	if ( ! current_user_can( 'edit_post', $post_id ) ) {
+		return;
+	}
+
+	$term_id = isset( $_POST['background_for_category_term'] ) ? absint( $_POST['background_for_category_term'] ) : 0;
+
+	if ( $term_id ) {
+		update_post_meta( $post_id, '_background_for_category_term', $term_id );
+	} else {
+		delete_post_meta( $post_id, '_background_for_category_term' );
 	}
 }
 
@@ -185,7 +274,7 @@ function background_for_category_options_page_output() {
 		</div>
 		<div style="font-size: 11pt; margin-top: 8px; color: #646970;">
 			<b><?php esc_html_e( 'Ограничения:', BFC_SLUG ); ?></b>
-			<?php esc_html_e( 'страницы (page) не поддерживаются; при нескольких рубриках у поста основная рубрика (Yoast/RankMath) игнорируется — применяется рубрика с наименьшим ID.', BFC_SLUG ); ?>
+			<?php esc_html_e( 'при нескольких рубриках у поста основная рубрика (Yoast/RankMath) игнорируется. Чтобы задать фон вручную, выберите рубрику в блоке «Фон категории» в редакторе записи или страницы.', BFC_SLUG ); ?>
 			<a href="https://github.com/seojacky/background-for-category#readme" target="_blank"><?php esc_html_e( 'Подробнее в README', BFC_SLUG ); ?></a>
 		</div>
 
