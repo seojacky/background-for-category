@@ -350,12 +350,15 @@ function background_for_category_images_field_render() {
 		$key         = esc_attr( $row['key'] );
 		$att_id      = $row['id'];
 		$preview_url = $att_id ? wp_get_attachment_image_url( $att_id, 'thumbnail' ) : '';
+		$full_url    = $att_id ? wp_get_attachment_url( $att_id ) : '';
+		$edit_url    = $att_id ? admin_url( 'post.php?post=' . $att_id . '&action=edit' ) : '';
 		$has_image   = ! empty( $preview_url );
 
 		echo '<tr>';
 		echo '<td>' . esc_html( $row['label'] ) . '</td>';
-		echo '<td>';
-		echo '<img src="' . esc_url( $preview_url ) . '" style="max-height:60px;max-width:120px;' . ( $has_image ? '' : 'display:none;' ) . '" class="bfc-preview-' . $key . '" />';
+		echo '<td style="white-space:nowrap;">';
+		echo '<img src="' . esc_url( $preview_url ) . '" data-full="' . esc_url( $full_url ) . '" title="Открыть в полном размере" style="max-height:60px;max-width:120px;cursor:zoom-in;vertical-align:middle;' . ( $has_image ? '' : 'display:none;' ) . '" class="bfc-preview bfc-preview-' . $key . '" />';
+		echo '<a href="' . esc_url( $edit_url ) . '" target="_blank" title="Открыть в медиатеке" class="bfc-edit-' . $key . '" style="margin-left:6px;text-decoration:none;vertical-align:middle;' . ( $has_image ? '' : 'display:none;' ) . '"><span class="dashicons dashicons-external"></span></a>';
 		echo '</td>';
 		echo '<td>';
 		echo '<input type="hidden" name="background_for_category_images[' . $key . ']" value="' . esc_attr( $att_id ) . '" class="bfc-input-' . $key . '" />';
@@ -367,8 +370,32 @@ function background_for_category_images_field_render() {
 
 	echo '</tbody></table>';
 	?>
+	<div id="bfc-lightbox" style="display:none;position:fixed;inset:0;z-index:160000;background:rgba(0,0,0,.85);cursor:zoom-out;align-items:center;justify-content:center;">
+		<img src="" alt="" style="max-width:95vw;max-height:95vh;box-shadow:0 0 30px rgba(0,0,0,.6);" />
+	</div>
 	<script>
 	(function($) {
+		var editBase = <?php echo wp_json_encode( admin_url( 'post.php?action=edit&post=' ) ); ?>;
+
+		$(document).on('click', '.bfc-preview', function() {
+			var full = $(this).attr('data-full');
+			if (!full) {
+				return;
+			}
+			$('#bfc-lightbox img').attr('src', full);
+			$('#bfc-lightbox').css('display', 'flex');
+		});
+
+		$(document).on('click', '#bfc-lightbox', function() {
+			$(this).hide().find('img').attr('src', '');
+		});
+
+		$(document).on('keyup', function(e) {
+			if ('Escape' === e.key) {
+				$('#bfc-lightbox').hide().find('img').attr('src', '');
+			}
+		});
+
 		$(document).on('click', '.bfc-select', function(e) {
 			e.preventDefault();
 			var key   = $(this).data('key');
@@ -382,7 +409,8 @@ function background_for_category_images_field_render() {
 				var attachment = frame.state().get('selection').first().toJSON();
 				var thumb      = attachment.sizes && attachment.sizes.thumbnail ? attachment.sizes.thumbnail.url : attachment.url;
 				$('.bfc-input-'   + key).val(attachment.id);
-				$('.bfc-preview-' + key).attr('src', thumb).show();
+				$('.bfc-preview-' + key).attr('src', thumb).attr('data-full', attachment.url).show();
+				$('.bfc-edit-'    + key).attr('href', editBase + attachment.id).show();
 				$('[data-key="'   + key + '"].bfc-remove').show();
 			});
 			frame.open();
@@ -392,7 +420,8 @@ function background_for_category_images_field_render() {
 			e.preventDefault();
 			var key = $(this).data('key');
 			$('.bfc-input-'   + key).val('');
-			$('.bfc-preview-' + key).attr('src', '').hide();
+			$('.bfc-preview-' + key).attr('src', '').attr('data-full', '').hide();
+			$('.bfc-edit-'    + key).attr('href', '').hide();
 			$(this).hide();
 		});
 	})(jQuery);
