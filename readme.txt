@@ -3,7 +3,7 @@ Contributors: seojacky
 Tags: background, category, taxonomy, design, frontend
 Requires at least: 5.0
 Tested up to: 6.7
-Stable tag: 1.5
+Stable tag: 1.6
 Requires PHP: 7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -50,6 +50,9 @@ WP Booster: Background for Category — плагин для автоматиче
 1. Страница настроек плагина.
 
 == Changelog ==
+
+= 1.6 - 12.12.2026 =
+* Фоновое изображение растягивается на экранах шире самой картинки (background-size: max(100%, ширина изображения) auto): по бокам больше не виден цвет фона. До ширины изображения вид не меняется, пропорции сохраняются.
 
 = 1.5 - 07.12.2026 =
 * Добавлен блок «Фон категории» в боковой панели редактора записей и страниц: можно вручную выбрать рубрику, чей фон применяется к конкретной записи. В списке только рубрики с назначенным изображением; «Автоматически» — прежняя логика через get_top_term().
