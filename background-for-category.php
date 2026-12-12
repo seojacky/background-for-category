@@ -2,7 +2,7 @@
 /*
 * Plugin Name: WP Booster: Background for Category
 * Description: Sets background images for top-level categories. Images are chosen from the WordPress media library. Requires get_top_term() function.
-* Version: 1.5
+* Version: 1.6
 * Author: seojacky
 * Author URI: https://t.me/big_jacky
 * GitHub Plugin URI: https://github.com/seojacky/background-for-category
@@ -15,7 +15,7 @@
 /* Exit if accessed directly */
 if ( ! defined( 'ABSPATH' ) ) { return; }
 
-define( 'BFC_VERSION', '1.5' );
+define( 'BFC_VERSION', '1.6' );
 define( 'BFC_FILE', __FILE__ );
 define( 'BFC_DIR', __DIR__ );
 define( 'BFC_FOLDER', trailingslashit( plugin_dir_url( __FILE__ ) ) );
@@ -168,7 +168,9 @@ function background_for_category( $post_id ) {
 	if ( $attachment_id ) {
 		$url = wp_get_attachment_url( $attachment_id );
 		if ( $url ) {
-			echo '<style>body {background:' . $color_css . 'url(' . esc_url( $url ) . ') top center no-repeat !important;}</style>';
+			$meta     = wp_get_attachment_metadata( $attachment_id );
+			$bg_width = ( is_array( $meta ) && ! empty( $meta['width'] ) ) ? $meta['width'] : 1920;
+			echo '<style>body {background:' . $color_css . 'url(' . esc_url( $url ) . ') top center no-repeat !important;background-size:max(100%, ' . absint( $bg_width ) . 'px) auto !important;}</style>';
 			return;
 		}
 	}
